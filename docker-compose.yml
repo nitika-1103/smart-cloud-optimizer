@@ -1,0 +1,68 @@
+version: "3.9"
+
+services:
+  scheduler:
+    build: ./services/scheduler
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./configs:/configs:ro
+      - ./data:/data
+
+  worker_edge:
+    build: ./services/worker
+    environment:
+      - SCHEDULER_URL=http://scheduler:8000
+      - ROLE=edge
+      - LATENCY_MS=5
+      - LATENCY_JITTER_MS=2
+      - LOSS_PCT=0
+    depends_on:
+      - scheduler
+    cap_add:
+      - NET_ADMIN
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+  worker_fog:
+    build: ./services/worker
+    environment:
+      - SCHEDULER_URL=http://scheduler:8000
+      - ROLE=fog
+      - LATENCY_MS=15
+      - LATENCY_JITTER_MS=5
+      - LOSS_PCT=0
+    depends_on:
+      - scheduler
+    cap_add:
+      - NET_ADMIN
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 2048M
+
+  worker_cloud:
+    build: ./services/worker
+    environment:
+      - SCHEDULER_URL=http://scheduler:8000
+      - ROLE=cloud
+      - LATENCY_MS=40
+      - LATENCY_JITTER_MS=10
+      - LOSS_PCT=0.1
+    depends_on:
+      - scheduler
+    cap_add:
+      - NET_ADMIN
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 4096M
+
+networks:
+  default:
+    driver: bridge

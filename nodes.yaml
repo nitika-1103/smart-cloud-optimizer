@@ -1,0 +1,22 @@
+nodes:
+  - id: edge-1
+    role: edge
+    cpu_cores: 1
+    mem_mb: 512
+    net_latency_ms: 5
+    energy_cost: 1.0  # relative energy cost
+    capacity_weight: 0.6
+  - id: fog-1
+    role: fog
+    cpu_cores: 2
+    mem_mb: 2048
+    net_latency_ms: 15
+    energy_cost: 1.2
+    capacity_weight: 0.8
+  - id: cloud-1
+    role: cloud
+    cpu_cores: 4
+    mem_mb: 4096
+    net_latency_ms: 40
+    energy_cost: 1.5
+    capacity_weight: 1.0

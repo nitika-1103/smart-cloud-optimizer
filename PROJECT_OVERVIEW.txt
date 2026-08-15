@@ -1,0 +1,52 @@
+Project: Smart Cloud Resource Optimization System (Research Prototype)
+
+What it does (concise):
+Project: Smart Cloud Resource Optimization System (Research Prototype)
+
+What it does (concise):
+- Emulates cloud/edge/fog scheduling locally with containers to avoid cloud cost.
+- Accepts jobs with metadata (type, size, priority, SLA/deadline), picks a node via a research multi-objective heuristic (baseline removed), leases work to workers, and records metrics (latency, SLA hit/miss, drops, decisions).
+- Provides scripts to generate workloads, analyze logs, and visualize results (dashboard) for research-style evaluation.
+
+High-level workflow:
+1) Bring up the stack via docker-compose: scheduler + multiple workers (edge/fog/cloud) with configurable CPU/memory limits and optional netem network shaping.
+2) Submit jobs through the scheduler API (POST /jobs). The workload generator script can batch-send mixed workloads.
+3) Workers poll the scheduler (POST /lease). Unknown workers auto-register using role templates, enabling dynamic scaling.
+4) Scheduler selects a job using the chosen policy, logs the decision, and returns the lease.
+4) Scheduler checks deadline/SLA feasibility; infeasible jobs are dropped and logged. Feasible jobs are scored and leased.
+5) Worker executes a synthetic workload (CPU/IO/mixed/ml-mock), then reports completion (POST /complete).
+6) Scheduler logs completion with queue time, end-to-end latency, SLA hit/miss, deadline, job_type, size. Logs accumulate in data/.
+7) Analysis: use the analyzer script to compute latency/SLA stats and plot CDFs; use the Streamlit dashboard for live metrics (SLA trend, latency histogram, decision timeline, recent completions).
+
+Files and their significance:
+- README.md: Quickstart commands, policy toggle, scaling instructions, and visualization steps.
+- docker-compose.yml: Defines services (scheduler, worker_edge/fog/cloud), resource limits, netem envs; supports scaling via --scale.
+- configs/nodes.yaml: Default node role templates (edge/fog/cloud) with capacity and latency/energy hints; used for policy scoring and dynamic worker registration.
+- services/scheduler/app.py: FastAPI service; job submission, leasing, completion handling; policy selection; dynamic worker registration; logging of decisions and SLA outcomes.
+- services/scheduler/policy.py: Node profile loading and research scoring function; combines priority, latency penalty, capacity weight, queue penalty, energy proxy, and deadline slack.
+- services/scheduler/models.py: Pydantic models for requests (jobs, leases, completions) and the Job dataclass for in-memory state.
+- services/scheduler/requirements.txt: Python deps for the scheduler service.
+- services/worker/worker.py: Worker loop; polls leases, runs synthetic jobs, reports completion; derives worker ID from hostname so scaling works; logs netem settings at startup.
+- services/worker/job_runners.py: Synthetic workloads (cpu, io, mixed, ml-mock) used to emulate different job types.
+- services/worker/netem.sh: Entry-point script that applies latency/jitter/loss shaping inside the container using tc netem.
+- services/worker/Dockerfile: Worker image; installs iproute2 for netem; sets entrypoint; installs deps.
+- services/worker/requirements.txt: Python deps for workers.
+- experiments/workload_generator.py: CLI to send steady/burst workloads; supports --api override to target a scheduler URL.
+- experiments/analyze.py: Parses data/jobs.log, summarizes completions, SLA hit rate, and plots latency CDF (optional png output).
+- experiments/dashboard.py: Streamlit dashboard; shows completions, SLA hit rate by policy, latency percentiles, policy mix, latency histogram, decision timeline, recent completions.
+- experiments/requirements.txt: Deps for analysis/dashboard (pandas, matplotlib, streamlit).
+- configs/, data/: configs holds node templates; data holds runtime logs (jobs.log, decisions.log, plots); data is gitignored.
+- .gitignore: Excludes caches, virtualenvs, logs, data outputs.
+- docker files (root + service Dockerfiles): Enable containerized runs and reproducible tests.
+
+How to demo (summary):
+- Start: docker compose up --build -d --scale worker_edge=2 --scale worker_fog=2 --scale worker_cloud=1
+- Load: python experiments/workload_generator.py --mode steady --count 25 --api http://localhost:8000
+- Analyze: python experiments/analyze.py --jobs-log data/jobs.log --out data/latency.png
+- Dashboard: streamlit run experiments/dashboard.py
+- Switch policy: set env POLICY=baseline (FIFO) or default research.
+
+Notes on research framing:
+- Multi-objective scoring (latency, queue, capacity, energy proxy, deadline slack) vs baseline FIFO.
+- Heterogeneity via resource caps and netem latency/loss; dynamic scaling to test contention and elasticity.
+- Metrics captured for SLA hit/miss and latency distribution to build comparative plots and tables for the paper.
